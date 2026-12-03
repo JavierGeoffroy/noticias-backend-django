@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard - Plataforma de Noticias</title>
+</head>
+<body>
+    <h1>Dashboard</h1>
+    <p>Sesión iniciada como <strong>{{ user.username }}</strong>{% if user.is_staff %} (staff){% endif %}.</p>
+    <ul>
+        <li>Artículos: {{ total_articulos }}</li>
+        <li>Categorías: {{ total_categorias }}</li>
+        <li>Autores: {{ total_autores }}</li>
+        <li>Comentarios: {{ total_comentarios }}</li>
+    </ul>
+    <p>
+        <a href="{% url 'noticias:api-root' %}">API REST</a> |
+        <a href="{% url 'noticias:articulos-lista' %}">Artículos (CBV JSON)</a>
+        {% if user.is_staff %}| <a href="{% url 'noticias:administracion' %}">Administración (solo staff)</a>{% endif %}
+    </p>
+    <form method="post" action="{% url 'noticias:logout' %}">
+        {% csrf_token %}
+        <button type="submit">Cerrar sesión</button>
+    </form>
+</body>
+</html>

@@ -3,6 +3,7 @@ import copy
 
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError as ErrorDjango
+from django.db import transaction
 from django.utils import timezone
 from rest_framework import serializers
 
@@ -123,6 +124,31 @@ class ArticuloSerializer(ModeloValidadoSerializer):
         if estado and estado.visible_publicamente and fecha is None:
             attrs['fecha_publicacion'] = timezone.now()
         return super().validate(attrs)
+
+    def _usuario(self):
+        peticion = self.context.get('request')
+        usuario = getattr(peticion, 'user', None)
+        return usuario if usuario is not None and usuario.is_authenticated else None
+
+    @transaction.atomic
+    def create(self, validated_data):
+        articulo = super().create(validated_data)
+        HistorialEstado.objects.create(
+            articulo=articulo, estado_anterior=None, estado_nuevo=articulo.estado,
+            usuario=self._usuario(), motivo='Creación del artículo',
+        )
+        return articulo
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        estado_anterior = instance.estado  # auditoria de cambios de estado
+        articulo = super().update(instance, validated_data)
+        if articulo.estado_id != estado_anterior.pk:
+            HistorialEstado.objects.create(
+                articulo=articulo, estado_anterior=estado_anterior, estado_nuevo=articulo.estado,
+                usuario=self._usuario(), motivo='Cambio de estado vía API',
+            )
+        return articulo
 
 
 # ------------------------------------------------ Auditoria e indicadores

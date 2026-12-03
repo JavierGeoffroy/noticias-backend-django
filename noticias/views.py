@@ -1,12 +1,16 @@
+from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import render
+from django.views.generic import TemplateView
 from rest_framework import viewsets
+from rest_framework.permissions import IsAdminUser, IsAuthenticated
 
 from .models import (
     Articulo, Autor, Categoria, Comentario, Estado, Etiqueta, Favorito,
     HistorialEstado, Lectura, Pais, Perfil, Rol,
 )
+from .permissions import LecturaPublicaEscrituraAutenticada
 from .serializers import (
     ArticuloSerializer, AutorSerializer, CategoriaSerializer, ComentarioSerializer,
     EstadoSerializer, EtiquetaSerializer, FavoritoSerializer, HistorialEstadoSerializer,
@@ -18,6 +22,36 @@ from .serializers import (
 
 def bienvenida(request):
     return render(request, 'noticias/bienvenida.html')
+
+
+# ------------------------------------------- Vistas protegidas (autenticacion)
+
+class DashboardView(LoginRequiredMixin, TemplateView):
+    """Panel para usuarios con sesion iniciada; sin sesion redirige a /login/."""
+    template_name = 'noticias/dashboard.html'
+
+    def get_context_data(self, **kwargs):
+        contexto = super().get_context_data(**kwargs)
+        contexto.update({
+            'total_articulos': Articulo.objects.count(),
+            'total_categorias': Categoria.objects.count(),
+            'total_autores': Autor.objects.count(),
+            'total_comentarios': Comentario.objects.count(),
+        })
+        return contexto
+
+
+class AdministracionView(LoginRequiredMixin, UserPassesTestMixin, TemplateView):
+    """Zona solo para staff: sin sesion va a /login/; usuario normal recibe 403."""
+    template_name = 'noticias/administracion.html'
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def handle_no_permission(self):
+        if self.request.user.is_authenticated:
+            raise PermissionDenied('Esta zona es solo para el personal del medio.')
+        return super().handle_no_permission()
 
 
 # ------------------------------------------------------ API REST (CRUD completo)
@@ -50,11 +84,15 @@ class EtiquetaViewSet(viewsets.ModelViewSet):
 
 
 class UsuarioViewSet(viewsets.ModelViewSet):
+    # Datos personales: solo el staff puede listar, crear o modificar usuarios.
+    permission_classes = [IsAdminUser]
     queryset = User.objects.order_by('id')
     serializer_class = UsuarioSerializer
 
 
 class PerfilViewSet(viewsets.ModelViewSet):
+    # Incluye telefono (dato privado): requiere sesion; borrar solo staff.
+    permission_classes = [IsAuthenticated, LecturaPublicaEscrituraAutenticada]
     queryset = Perfil.objects.select_related('usuario', 'rol', 'pais')
     serializer_class = PerfilSerializer
 
@@ -67,31 +105,11 @@ class AutorViewSet(viewsets.ModelViewSet):
 class ArticuloViewSet(viewsets.ModelViewSet):
     queryset = Articulo.objects.select_related('autor', 'categoria', 'estado').prefetch_related('etiquetas')
     serializer_class = ArticuloSerializer
-
-    def _usuario(self):
-        usuario = self.request.user
-        return usuario if usuario.is_authenticated else None
-
-    @transaction.atomic
-    def perform_create(self, serializer):
-        articulo = serializer.save()
-        HistorialEstado.objects.create(
-            articulo=articulo, estado_anterior=None, estado_nuevo=articulo.estado,
-            usuario=self._usuario(), motivo='Creación del artículo',
-        )
-
-    @transaction.atomic
-    def perform_update(self, serializer):
-        estado_anterior = serializer.instance.estado
-        articulo = serializer.save()
-        if articulo.estado_id != estado_anterior.pk:  # auditoria de cambios de estado
-            HistorialEstado.objects.create(
-                articulo=articulo, estado_anterior=estado_anterior, estado_nuevo=articulo.estado,
-                usuario=self._usuario(), motivo='Cambio de estado vía API',
-            )
+    # La auditoria en HistorialEstado se registra dentro de ArticuloSerializer.
 
 
 class HistorialEstadoViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, LecturaPublicaEscrituraAutenticada]
     queryset = HistorialEstado.objects.all()
     serializer_class = HistorialEstadoSerializer
 
@@ -102,10 +120,12 @@ class ComentarioViewSet(viewsets.ModelViewSet):
 
 
 class LecturaViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, LecturaPublicaEscrituraAutenticada]
     queryset = Lectura.objects.all()
     serializer_class = LecturaSerializer
 
 
 class FavoritoViewSet(viewsets.ModelViewSet):
+    permission_classes = [IsAuthenticated, LecturaPublicaEscrituraAutenticada]
     queryset = Favorito.objects.all()
     serializer_class = FavoritoSerializer
