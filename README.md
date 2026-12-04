@@ -37,6 +37,7 @@ API REST en Django para la gestión de publicaciones periodísticas: artículos,
 | `/dashboard/administracion/` | Zona de administración | Solo staff (403 para otros usuarios) |
 | `/api/` | API REST (DRF) con 13 endpoints: `paises`, `roles`, `estados`, `categorias`, `etiquetas`, `usuarios`, `perfiles`, `autores`, `articulos`, `historial-estados`, `comentarios`, `lecturas`, `favoritos` | Ver permisos |
 | `/cbv/<entidad>/` | Vistas basadas en clases con respuesta JSON (mismas 13 entidades) | Ver permisos |
+| `/fbv/<entidad>/` | Vistas basadas en funciones con respuesta JSON (mismas 13 entidades) | Ver permisos |
 | `/admin/` | Administrador de Django | Staff |
 
 Cualquier otra ruta muestra la página 404 personalizada.
@@ -67,6 +68,20 @@ Usan `ListView`, `DetailView`, `CreateView`, `UpdateView` y `DeleteView` de Djan
 
 Las solicitudes de escritura desde un cliente externo (Postman, curl) con sesión requieren el encabezado `X-CSRFToken`. Para las pruebas en navegador, la forma más simple es la API navegable de `/api/`.
 
+## Vistas basadas en funciones (FBV) con JSON
+
+Dos funciones de `noticias/views_fbv.py` atienden el CRUD de las 13 entidades:
+
+| Método | Ruta | Función |
+|--------|------|---------|
+| GET | `/fbv/articulos/` | `coleccion_fbv` (listar) |
+| POST | `/fbv/articulos/` | `coleccion_fbv` (crear) |
+| GET | `/fbv/articulos/1/` | `objeto_fbv` (detalle) |
+| PUT / PATCH | `/fbv/articulos/1/` | `objeto_fbv` (actualizar) |
+| DELETE | `/fbv/articulos/1/` | `objeto_fbv` (eliminar) |
+
+Tienen las mismas reglas de acceso y los mismos códigos de respuesta que las CBV.
+
 ## Autenticación y control de acceso
 
 - Leer (GET): público, salvo `usuarios` (solo staff), y `perfiles`, `historial-estados`, `lecturas` y `favoritos` (requieren sesión).
@@ -76,10 +91,10 @@ Las solicitudes de escritura desde un cliente externo (Postman, curl) con sesió
 
 ## Pruebas
 
-`python manage.py test` ejecuta 25 pruebas de la API, las CBV y el control de acceso. El script `03_asignar_permisos.sql` ya da permiso para crear la base temporal de pruebas.
+`python manage.py test` ejecuta 33 pruebas de la API, las CBV, las FBV y el control de acceso. El script `03_asignar_permisos.sql` ya da permiso para crear la base temporal de pruebas.
 
 ## Estructura
 - `noticias_core/`: configuración del proyecto (settings y urls)
-- `noticias/`: app con `models.py`, `serializers.py`, `views.py`, `views_cbv.py`, `permissions.py`, `urls.py`, `admin.py`, `fixtures/` y `migrations/`
+- `noticias/`: app con `models.py`, `serializers.py`, `views.py`, `views_cbv.py`, `views_fbv.py`, `permissions.py`, `urls.py`, `admin.py`, `fixtures/` y `migrations/`
 - `sql/`: tres scripts (base de datos, usuario de la aplicación y permisos)
 - `docs/GUIA_EVIDENCIAS.md`: guía para tomar las capturas de la evaluación

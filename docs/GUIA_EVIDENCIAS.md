@@ -37,6 +37,14 @@ const csrf = document.cookie.match(/csrftoken=([^;]+)/)[1];
 fetch('/cbv/categorias/crear/', {method:'POST', headers:{'Content-Type':'application/json','X-CSRFToken':csrf}, body: JSON.stringify({nombre:'Ciencia'})}).then(r => r.json()).then(console.log);
 ```
 
+## 2b. FBV con JSON (vistas basadas en funciones)
+
+| Operación | URL | Terminal esperada |
+|-----------|-----|-------------------|
+| Listar | `/fbv/categorias/` | `GET /fbv/categorias/ ... 200` |
+| Detalle | `/fbv/categorias/1/` | `GET /fbv/categorias/1/ ... 200` |
+| POST / PUT / PATCH / DELETE | consola del navegador con `X-CSRFToken` (igual que las CBV, cambiando la URL) | `201`, `200`, `204` |
+
 ## 3. Autenticación y acceso (criterio 3.4)
 
 | # | Captura | URL | Terminal esperada |

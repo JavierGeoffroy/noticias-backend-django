@@ -2,7 +2,7 @@ from django.contrib.auth import views as auth_views
 from django.urls import include, path
 from rest_framework import routers
 
-from . import views
+from . import views, views_fbv
 from .views_cbv import VISTAS
 
 app_name = "noticias"
@@ -45,4 +45,7 @@ urlpatterns = [
     path('api/', include(enrutador.urls)),
     path('api-auth/', include('rest_framework.urls')),  # login/logout de la API navegable
     path('cbv/', include(rutas_cbv)),
+    # Vistas basadas en funciones (FBV) con JSON: /fbv/<entidad>/ y /fbv/<entidad>/<pk>/
+    path('fbv/<str:entidad>/', views_fbv.coleccion_fbv, name='fbv-coleccion'),
+    path('fbv/<str:entidad>/<int:pk>/', views_fbv.objeto_fbv, name='fbv-objeto'),
 ]
